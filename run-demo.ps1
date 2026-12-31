@@ -19,7 +19,11 @@
 
 [CmdletBinding()]
 param(
-  # ---- Generator knobs ----
+  # "demo" makes its own data. "generator" also starts test_stream_gen.py and uses that.
+  [ValidateSet("demo","generator")]
+  [string] $Source       = "demo",
+
+  # ---- Generator knobs (only with -Source generator) ----
   [int]    $GenPort      = 9109,            # TCP port to listen on
   [string] $GenHost      = "127.0.0.1",
   [ValidateSet("123","abc","sym","mix")]
@@ -32,11 +36,10 @@ param(
   [string] $Fmt          = "plain",
 
   # ---- MVP knobs ----
-  [double] $Dt           = 0.25,
-  [int]    $Bins         = 24,
-  [double] $Window       = 180,
+  [double] $Dt           = 0,
+  [int]    $Bins         = 0,               # 0 = the viewer's own default
+  [double] $Window       = 0,
   [double] $Alpha        = 0.2,
-  [double] $Tstar        = 0.0,
 
   # ---- UI (Dash) ----
   [string] $UiHost       = "127.0.0.1",
@@ -186,10 +189,7 @@ function Start-MVP {
 
   $args = @(
     "`"$MvpPy`"",
-    "--source","tcp",
-    "--tcp_host",$GenHost,
-    "--tcp_port","$GenPortUsed",
-    "--dt","$Dt","--bins","$Bins","--window","$Window","--alpha","$Alpha","--Tstar","$Tstar",
+    "--alpha","$Alpha",
     "--ui_host",$UiHost,"--ui_port","$ui",
     "--viz_arrow_mode",$VizArrowMode,
     "--viz_arrow_gain","$VizArrowGain",
@@ -200,8 +200,12 @@ function Start-MVP {
     "--viz_cone_sizemode",$VizConeSizeMode
   )
   if ($vizTailArg) { $args += $vizTailArg }
+  if ($Source -eq "generator") { $args += @("--source","tcp","--tcp_host",$GenHost,"--tcp_port","$GenPortUsed") }
+  if ($Dt     -gt 0) { $args += @("--dt","$Dt") }
+  if ($Bins   -gt 0) { $args += @("--bins","$Bins") }
+  if ($Window -gt 0) { $args += @("--window","$Window") }
 
-  Write-Info "starting MVP (UI $($UiHost):$ui, gen port $GenPortUsed) …"
+  Write-Info "starting the viewer on $($UiHost):$ui …"
   $p = Start-Process -PassThru -WindowStyle Normal -FilePath $VenvPy -ArgumentList $args
   if (-not $p) { Write-Err "failed to start MVP"; exit 1 }
 
@@ -277,7 +281,6 @@ Ensure-Venv
 Ensure-Requirements
 
 # Sanity check: can we import numpy/plotly?
-# Sanity check: can we import numpy/plotly?
 Write-Info "sanity import check …"
 $pyCheck = @'
 import sys, importlib, importlib.util
@@ -308,33 +311,20 @@ if ($code -ne 0) {
 }
 
 
-#Write-Info "sanity import check …"
-#$pyOneLiner = @"
-#import importlib, sys
-#mods = ["numpy", "plotly"]
-#missing = [m for m in mods if importlib.util.find_spec(m) is None]
-#if missing:
-#    print("MISSING: " + ", ".join(missing))
-#    sys.exit(1)
-#print("OK")
-#"@
-#$pyOneLiner = ($pyOneLiner -split "`r?`n" | Where-Object { $_ -ne "" }) -join "; "
-#& $VenvPy -c $pyOneLiner
-#if ($LASTEXITCODE -ne 0) {
-#  Write-Err "Python packages missing. Try: `"$VenvPy`" -m pip install -r requirements.txt"
-#  exit 1
-#}
-
-# Start generator (with port bump if asked)
-$gen = Start-Generator -Port $GenPort -GenHostParam $GenHost
-$genPid  = $gen.PID
-$genPort = $gen.Port
-Write-Ok "generator PID=$genPid on $($GenHost):$genPort"
-
-Start-Sleep -Milliseconds 600  # small warmup
+# Start the separate generator, only if asked for.
+# PowerShell ignores case in names, so $genPort here would overwrite the -GenPort option.
+$genPid = 0
+$usedGenPort = 0
+if ($Source -eq "generator") {
+  $gen = Start-Generator -Port $GenPort -GenHostParam $GenHost
+  $genPid  = $gen.PID
+  $usedGenPort = $gen.Port
+  Write-Ok "generator PID=$genPid on $($GenHost):$usedGenPort"
+  Start-Sleep -Milliseconds 600  # small warmup
+}
 
 # Start MVP and wait for UI
-$mvp = Start-MVP -GenPortUsed $genPort -UiPortWanted $UiPort
+$mvp = Start-MVP -GenPortUsed $usedGenPort -UiPortWanted $UiPort
 $mvpPid = $mvp.PID
 $uiPort = $mvp.UiPort
 Write-Ok "mvp PID=$mvpPid (UI port $uiPort)"
@@ -343,6 +333,6 @@ $uiUrl = "http://$($UiHost):$uiPort/"
 Wait-UiAndOpen -Url $uiUrl | Out-Null
 
 # Persist PIDs for Stop
-Save-PIDs -GenPID $genPid -MvpPID $mvpPid -GenPortUsed $genPort -UiPortUsed $uiPort
+Save-PIDs -GenPID $genPid -MvpPID $mvpPid -GenPortUsed $usedGenPort -UiPortUsed $uiPort
 
 Write-Ok "demo launched. Close windows or run '.\run-demo.ps1 -Stop' to shut down."
