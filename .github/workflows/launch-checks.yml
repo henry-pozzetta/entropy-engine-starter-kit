@@ -1,0 +1,74 @@
+# Does the demo START on Linux, macOS and Windows?
+# These checks do not judge whether the entropy values are correct.
+name: launch-checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # The space is deliberate: many people keep projects in folders like "My Projects".
+    working-directory: demo folder
+
+jobs:
+  python-launcher:
+    name: python launcher (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: demo folder
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Start the demo and check for live data
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            python run-demo.py --no-browser > demo.log 2>&1 &
+          else
+            ./run-demo.sh --no-browser > demo.log 2>&1 &
+          fi
+          python tests/smoke_ui.py --port 8050
+      - name: Show the launcher log
+        if: always()
+        shell: bash
+        run: tail -n 40 demo.log
+
+  powershell-launcher:
+    name: PowerShell launcher (${{ matrix.shell }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]   # Windows PowerShell 5.1 and PowerShell 7
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: demo folder
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Start, check for live data, then stop
+        shell: cmd
+        run: |
+          ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File run-demo.ps1 -NoBrowser || exit /b 1
+          python tests/smoke_ui.py --port 8050 --timeout 60 || exit /b 1
+          ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File run-demo.ps1 -Stop || exit /b 1
+          python tests/smoke_ui.py --port 8050 --down --timeout 20 || exit /b 1
+          python tests/smoke_ui.py --port 9109 --down --timeout 20 || exit /b 1
