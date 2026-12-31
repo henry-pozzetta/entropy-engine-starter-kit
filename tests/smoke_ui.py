@@ -2,7 +2,7 @@
 """Launch check: is the demo UI up, and is live data reaching the engine?
 
 This checks that the demo STARTS. It does not check that the entropy values
-are correct. Standard library only, so any Python 3 can run it.
+are correct; tests/check_reading.py does that. Standard library only, so any Python 3 can run it.
 
   python tests/smoke_ui.py --port 8050          # expect a working demo
   python tests/smoke_ui.py --port 8050 --down   # expect the port to be closed
@@ -25,15 +25,14 @@ def get(url, payload=None):
         return r.read().decode("utf-8")
 
 
-def tick(base, output, n):
+def tick(base, dependency, n):
     """Do what the browser does every tick; return the status line."""
+    parts = [o.rsplit(".", 1) for o in dependency["output"].strip(".").split("...")]
     body = get(base + "/_dash-update-component", {
-        "output": output,
-        "outputs": [{"id": "arrow-3d", "property": "figure"},
-                    {"id": "status", "property": "children"}],
+        "output": dependency["output"],
+        "outputs": [{"id": i, "property": p} for i, p in parts],
         "inputs": [{"id": "tick", "property": "n_intervals", "value": n}],
         "changedPropIds": ["tick.n_intervals"],
-        "state": [{"id": "status", "property": "children", "value": ""}],
     })
     return json.loads(body)["response"]["status"]["children"]
 
@@ -66,16 +65,17 @@ def main():
     n = 0
     while time.time() < deadline:
         try:
-            output = json.loads(get(base + "/_dash-dependencies"))[0]["output"]
+            dependency = next(d for d in json.loads(get(base + "/_dash-dependencies"))
+                              if "status.children" in d["output"])
             n += 1
-            last = tick(base, output, n)
-            m = re.search(r"val=(-?[\d.]+(?:e-?\d+)?)\s", last)
+            last = tick(base, dependency, n)
+            m = re.match(r"(\d+) values so far", last)
             if m:
                 values.add(m.group(1))
             if len(values) >= 3:
                 print("OK: UI is up and live data is arriving:", last)
                 return 0
-        except (OSError, ValueError, KeyError, IndexError) as e:
+        except (OSError, ValueError, KeyError, StopIteration) as e:
             last = f"{type(e).__name__}: {e}"
         time.sleep(0.5)
     print("FAIL:", last)

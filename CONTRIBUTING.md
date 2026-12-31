@@ -19,6 +19,7 @@ pip install -r requirements.txt
 ## Check your change
 
 ```bash
+python tests/check_reading.py    # more disorder reads higher
 python tests/check_docs.py       # links work, and documented options exist
 python tests/check_commands.py   # documented commands run
 ```
