@@ -1,4 +1,4 @@
-# Does the demo START on Linux, macOS and Windows?
+# Does the demo START on Linux, macOS and Windows, and are the docs accurate?
 # These checks do not judge whether the entropy values are correct.
 name: launch-checks
 
@@ -47,6 +47,28 @@ jobs:
         if: always()
         shell: bash
         run: tail -n 40 demo.log
+
+  docs-and-commands:
+    name: docs and commands (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: demo folder
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Check links and documented options
+        run: python tests/check_docs.py
+      - run: python -m pip install -r requirements.txt
+      - name: Run the documented commands
+        run: python tests/check_commands.py
 
   powershell-launcher:
     name: PowerShell launcher (${{ matrix.shell }})

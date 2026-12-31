@@ -5,26 +5,29 @@ Local WebSocket stream for EE metrics (H~, Y, Z) at ~20 Hz.
 - Ring buffer so new viewers see immediate context
 - Profile switching via inbound WS JSON {"cmd":"set_profile","value":"calm|busy|jammy"}
 
-Run:
-  py -3 -m pip install websockets numpy
-  py ws\ee_stream_server.py
+Run (after `pip install -r requirements.txt`):
+  python ws/ee_stream_server.py
 """
 from __future__ import annotations
 import asyncio
 import json
 import math
+import pathlib
 import random
+import sys
 import time
 import collections
 from typing import Dict, Set
 
-import websockets
-from websockets.server import WebSocketServerProtocol
+from websockets.asyncio.server import ServerConnection, serve
 
-from ee.stream import stream_entropy
+# Let `python ws/ee_stream_server.py` find the `ee` package from any folder.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from ee.stream import stream_entropy  # noqa: E402
 
 HOST, PORT = "127.0.0.1", 8765
-CLIENTS: Set[WebSocketServerProtocol] = set()
+CLIENTS: Set[ServerConnection] = set()
 RING = collections.deque(maxlen=200)  # last ~10s at 20 Hz
 profile = "calm"
 
@@ -37,7 +40,7 @@ async def broadcast(msg: Dict):
         await asyncio.gather(*(ws.send(data) for ws in list(CLIENTS)), return_exceptions=True)
 
 
-async def handler(ws: WebSocketServerProtocol):
+async def handler(ws: ServerConnection):
     global profile
     CLIENTS.add(ws)
     try:
@@ -90,7 +93,7 @@ async def loop():
 
 async def main():
     print(f"EE WS: ws://{HOST}:{PORT}/  (profiles: calm|busy|jammy)")
-    async with websockets.serve(
+    async with serve(
         handler,
         HOST,
         PORT,

@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Planning document from August 2025, kept for reference.** Most of what it describes was never built, including the installers, profiles, `--fps`, `--replay`, `--feedback` and `--self-check`. For what works today, see the [README](../README.md) and the [CLI guide](CLI_GUIDE.md).
+
 # North-Star User Journey (what we optimize)
 
 1. Land on repo → **see one big Quickstart**.

@@ -10,11 +10,16 @@ Run examples:
 """
 from __future__ import annotations
 import argparse
+import pathlib
+import sys
 import time
 import statistics as st
 import numpy as np
 
-from ee.stream import stream_entropy
+# Let `python tools/ee_bench.py` find the `ee` package from any folder.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+
+from ee.stream import stream_entropy  # noqa: E402
 
 
 def make_samples(n: int, seed: int = 0) -> np.ndarray:
