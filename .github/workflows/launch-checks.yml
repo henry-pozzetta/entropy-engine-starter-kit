@@ -1,5 +1,4 @@
 # Does the demo START on Linux, macOS and Windows, and are the docs accurate?
-# These checks do not judge whether the entropy values are correct.
 name: launch-checks
 
 on:
@@ -67,6 +66,8 @@ jobs:
       - name: Check links and documented options
         run: python tests/check_docs.py
       - run: python -m pip install -r requirements.txt
+      - name: Check that more disorder reads higher
+        run: python tests/check_reading.py
       - name: Run the documented commands
         run: python tests/check_commands.py
 
@@ -90,6 +91,10 @@ jobs:
         shell: cmd
         run: |
           ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File run-demo.ps1 -NoBrowser || exit /b 1
+          python tests/smoke_ui.py --port 8050 --timeout 60 || exit /b 1
+          ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File run-demo.ps1 -Stop || exit /b 1
+          python tests/smoke_ui.py --port 8050 --down --timeout 20 || exit /b 1
+          ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File run-demo.ps1 -NoBrowser -Source generator || exit /b 1
           python tests/smoke_ui.py --port 8050 --timeout 60 || exit /b 1
           ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File run-demo.ps1 -Stop || exit /b 1
           python tests/smoke_ui.py --port 8050 --down --timeout 20 || exit /b 1

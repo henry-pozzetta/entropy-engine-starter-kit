@@ -52,6 +52,17 @@ def viewer_csv():
                lambda: run("tests/smoke_ui.py", "--port", "8060", "--timeout", "60"))
 
 
+def viewer_tcp():
+    g = subprocess.Popen([sys.executable, "test_stream_gen.py", "--mode", "tcp", "--clock", "0.25", "--runtime", "0",
+                          "--port", "9010"], cwd=ROOT, env=ENV, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        background(["ee_mvp.py", "--source", "tcp", "--tcp_port", "9010", "--ui_port", "8061"],
+                   lambda: run("tests/smoke_ui.py", "--port", "8061", "--timeout", "60"))
+    finally:
+        g.kill()
+        g.wait()
+
+
 def bench():
     assert "'finite_ok': True" in run("tools/ee_bench.py")
 
@@ -82,7 +93,7 @@ def stream_server():
 
 
 failed = 0
-for test in [generator, viewer_csv, bench, scenarios, stream_server]:
+for test in [generator, viewer_csv, viewer_tcp, bench, scenarios, stream_server]:
     try:
         test()
         print("OK:", test.__name__)
