@@ -55,6 +55,7 @@ param(
   [string] $VizConeSizeMode = "absolute",
 
   # ---- Behavior ----
+  [switch] $NoBrowser,                      # start the UI without opening a browser
   [switch] $AutoBumpPorts,                  # auto-try next ports if in use (Gen/UI)
   [int]    $MaxPortAttempts = 5,
   [switch] $Stop                                # kill previously spawned generator/UI PIDs
@@ -134,8 +135,8 @@ function Start-Generator {
   while ($true) {
     if (Test-PortFree -Port $usePort) { break }
     if (-not $AutoBumpPorts -or $attempt -ge $MaxPortAttempts) {
-      $pid = Get-PortOwner -Port $usePort
-      Write-Err "GenPort $usePort is in use (PID=$pid). Use -GenPort or -AutoBumpPorts."
+      $ownerPid = Get-PortOwner -Port $usePort
+      Write-Err "GenPort $usePort is in use (PID=$ownerPid). Use -GenPort or -AutoBumpPorts."
       exit 1
     }
     $attempt++
@@ -144,7 +145,7 @@ function Start-Generator {
   }
 
   $args = @(
-    $GenPy, "--mode","tcp",
+    "`"$GenPy`"", "--mode","tcp",
     "--datatype", $Datatype,
     "--clock",    "$Clock",
     "--runtime",  "$Runtime",
@@ -171,8 +172,8 @@ function Start-MVP {
   while ($true) {
     if (Test-PortFree -Port $ui) { break }
     if (-not $AutoBumpPorts -or $attempt -ge $MaxPortAttempts) {
-      $pid = Get-PortOwner -Port $ui
-      Write-Err "UiPort $ui is in use (PID=$pid). Use -UiPort or -AutoBumpPorts."
+      $ownerPid = Get-PortOwner -Port $ui
+      Write-Err "UiPort $ui is in use (PID=$ownerPid). Use -UiPort or -AutoBumpPorts."
       exit 1
     }
     $attempt++
@@ -184,7 +185,7 @@ function Start-MVP {
   if ($VizTail) { $vizTailArg = "--viz_tail" }
 
   $args = @(
-    $MvpPy,
+    "`"$MvpPy`"",
     "--source","tcp",
     "--tcp_host",$GenHost,
     "--tcp_port","$GenPortUsed",
@@ -213,7 +214,7 @@ function Wait-UiAndOpen {
   for ($i=0; $i -lt $MaxTries; $i++) {
     try {
       Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 -Uri $Url | Out-Null
-      Start-Process $Url | Out-Null
+      if (-not $NoBrowser) { Start-Process $Url | Out-Null }
       Write-Ok "UI is ready → $Url"
       return $true
     } catch {
@@ -249,12 +250,13 @@ function Stop-Previous {
     Write-Warn "no PIDs recorded."
     return
   }
-  foreach ($pid in $pids) {
+  # $PID is a read-only automatic variable in PowerShell; do not assign to it.
+  foreach ($procId in $pids) {
     try {
-      Write-Info "stopping PID $pid …"
-      Stop-Process -Id $pid -Force -ErrorAction Stop
+      Write-Info "stopping PID $procId …"
+      Stop-Process -Id $procId -Force -ErrorAction Stop
     } catch {
-      Write-Warn "could not stop PID $pid (may already be closed)"
+      Write-Warn "could not stop PID $procId (may already be closed)"
     }
   }
   Remove-Item -ErrorAction SilentlyContinue $PidFile
