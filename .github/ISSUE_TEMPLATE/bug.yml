@@ -1,4 +1,5 @@
 name: Bug report
+description: Something does not work
 labels: [bug]
 body:
   - type: textarea

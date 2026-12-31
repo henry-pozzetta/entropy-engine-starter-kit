@@ -1,25 +1,26 @@
-
----
-
-## H) `CONTRIBUTING.md`
-
-```markdown
 # Contributing
 
 Thanks for helping evolve the Entropy Engine!
 
 ## How to contribute
-1. **Try the demo** (`run-demo.py`). Post a screenshot of your 3D arrow.
-2. File an **Issue** for bugs/ideas. Use the templates.
-3. Fork → branch → PR with a clear description and reproduction steps.
 
-## Experiments we love
-- Different `--datatype` (123 | abc | sym | mix)
-- Changing `--clock`, `--uf`, and comparing arrow shapes
-- Your real telemetry (sanitized) via CSV
+1. **Try the demo.** Run `python run-demo.py`, then post a screenshot in [Discussions](https://github.com/henry-pozzetta/entropy-engine-starter-kit/discussions).
+2. **Report bugs and ideas** as [Issues](https://github.com/henry-pozzetta/entropy-engine-starter-kit/issues), using the templates.
+3. **Send changes** as a pull request, with a clear description and steps to reproduce.
 
-## Dev setup
+## Set up
+
 ```bash
 python -m venv venv
-source venv/bin/activate  # or .\venv\Scripts\Activate.ps1 on Windows
+source venv/bin/activate   # Windows: .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
+
+## Check your change
+
+```bash
+python tests/check_docs.py       # links work, and documented options exist
+python tests/check_commands.py   # documented commands run
+```
+
+GitHub runs these, and starts the demo on Linux, macOS and Windows, for every pull request.
