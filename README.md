@@ -1,5 +1,12 @@
 # Entropy Engine MVP – Evaluation Kit
 
+> [!WARNING]
+> **This is a 2025 proof of concept with known signal defects.** It shows the idea of plotting entropy level, slope and curvature. It is not a reference implementation.
+>
+> - The displayed level (H~) can **fall** when the input becomes more disordered. Do not rely on it for monitoring, alerting or decisions.
+> - Early-warning performance has not been validated.
+> - Some features and downloads described below do not exist yet. To try the demo, run it from source: `python run-demo.py` (any OS), `./run-demo.sh` (Linux/macOS) or `./run-demo.ps1` (Windows).
+
 See the **shape of chaos** in your data stream. This one-click kit spins up:
 - a test data stream generator (TCP),
 - the Entropy Engine MVP (entropy level H~, slope Y, curvature Z),

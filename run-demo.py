@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, sys, subprocess, time, webbrowser, shutil
+import argparse, os, sys, subprocess, time, urllib.request, webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
@@ -27,7 +27,24 @@ def pick_port(default=8050):
                 continue
     return default
 
+def wait_for_ui(url, proc, timeout=60):
+    """Return True once the UI answers; False if the MVP exits or time runs out."""
+    # Ignore any system proxy: the UI is always on this machine.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    deadline = time.time() + timeout
+    while time.time() < deadline and proc.poll() is None:
+        try:
+            with opener.open(url, timeout=2):
+                return True
+        except OSError:
+            time.sleep(0.25)
+    return False
+
 def main():
+    ap = argparse.ArgumentParser(description="Start the sample generator and the EE MVP viewer.")
+    ap.add_argument("--no-browser", action="store_true", help="do not open a browser window")
+    args = ap.parse_args()
+
     py = ensure_venv()
     dash_port = pick_port(8050)
 
@@ -38,7 +55,7 @@ def main():
     mvp_cmd = [py, "ee_mvp.py",
         "--source","tcp","--tcp_host","127.0.0.1","--tcp_port","9009",
         "--dt","0.25","--bins","24","--window","180",
-        "--host","127.0.0.1","--port",str(dash_port),
+        "--ui_host","127.0.0.1","--ui_port",str(dash_port),
         "--viz_y_gain","1.5","--viz_z_gain","3","--viz_aspect","1,1,1.6"
     ]
 
@@ -47,17 +64,20 @@ def main():
     time.sleep(1.0)  # let it bind
 
     url = f"http://127.0.0.1:{dash_port}/"
-    print(f"[demo] opening {url}")
-    webbrowser.open(url)
-
     print("[demo] starting MVP …")
     mvp = subprocess.Popen(mvp_cmd, cwd=HERE)
 
     try:
+        if wait_for_ui(url, mvp):
+            print(f"[demo] UI is ready: {url}")
+            if not args.no_browser:
+                webbrowser.open(url)
+        elif mvp.poll() is None:
+            print(f"[demo] UI not reachable yet; try {url} in a moment")
         # Wait for MVP; allow Ctrl+C to end both
-        mvp.wait()
+        exit_code = 1 if mvp.wait() else 0  # a crash must not look like success
     except KeyboardInterrupt:
-        pass
+        exit_code = 0
     finally:
         print("\n[demo] shutting down …")
         for proc in (mvp, gen):
@@ -67,6 +87,7 @@ def main():
         for proc in (mvp, gen):
             if proc and proc.poll() is None:
                 proc.kill()
+    return exit_code
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
